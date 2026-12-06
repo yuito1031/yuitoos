@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-type AppName = 'Terminal' | 'Files' | 'Memo' | 'Settings'
+type AppName = 'Terminal' | 'Files' | 'Memo' | 'Settings' | 'Calculator'
 
 type WindowInfo = {
   name: AppName
@@ -12,6 +12,7 @@ const apps: { name: AppName; icon: string }[] = [
   { name: 'Files', icon: '▦' },
   { name: 'Memo', icon: '✎' },
   { name: 'Settings', icon: '⚙' },
+  { name: 'Calculator', icon: '🧮' },
 ]
 
 export default function App() {
@@ -139,9 +140,8 @@ function Window({
         {name === 'Terminal' && <Terminal />}
         {name === 'Files' && <Files />}
         {name === 'Memo' && <Memo />}
-        {name === 'Settings' && (
-          <Settings theme={theme} setTheme={setTheme} />
-        )}
+        {name === 'Settings' && <Settings theme={theme} setTheme={setTheme} />}
+        {name === 'Calculator' && <Calculator />}
       </div>
     </article>
   )
@@ -150,10 +150,6 @@ function Window({
 function Terminal() {
   const [lines, setLines] = useState(['yuitoos shell 1.0', 'Type "help" for commands.', ''])
   const [input, setInput] = useState('')
-
-  const run = (event: React.FormEvent) => {
-    event.preventEvent?.()
-  }
 
   return (
     <div className="terminal">
@@ -222,5 +218,104 @@ function Settings({ theme, setTheme }: { theme: string; setTheme: (theme: string
         </select>
       </label>
     </div>
+  )
+}
+
+type CalculatorOperator = '+' | '−' | '×' | '÷'
+
+function Calculator() {
+  const [display, setDisplay] = useState('0')
+  const [storedValue, setStoredValue] = useState<number | null>(null)
+  const [operator, setOperator] = useState<CalculatorOperator | null>(null)
+  const [startNewNumber, setStartNewNumber] = useState(false)
+
+  const enterDigit = (digit: string) => {
+    setDisplay((current) => {
+      if (startNewNumber) {
+        setStartNewNumber(false)
+        return digit === '.' ? '0.' : digit
+      }
+      if (digit === '.') return current.includes('.') ? current : `${current}.`
+      return current === '0' ? digit : `${current}${digit}`
+    })
+  }
+
+  const calculate = (left: number, right: number, op: CalculatorOperator) => {
+    switch (op) {
+      case '+': return left + right
+      case '−': return left - right
+      case '×': return left * right
+      case '÷': return right === 0 ? NaN : left / right
+    }
+  }
+
+  const chooseOperator = (nextOperator: CalculatorOperator) => {
+    const currentValue = Number(display)
+    if (operator && storedValue !== null && !startNewNumber) {
+      const result = calculate(storedValue, currentValue, operator)
+      setDisplay(Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'エラー')
+      setStoredValue(Number.isFinite(result) ? result : null)
+    } else {
+      setStoredValue(currentValue)
+    }
+    setOperator(nextOperator)
+    setStartNewNumber(true)
+  }
+
+  const equals = () => {
+    if (operator === null || storedValue === null) return
+    const result = calculate(storedValue, Number(display), operator)
+    setDisplay(Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'エラー')
+    setStoredValue(null)
+    setOperator(null)
+    setStartNewNumber(true)
+  }
+
+  const clear = () => {
+    setDisplay('0')
+    setStoredValue(null)
+    setOperator(null)
+    setStartNewNumber(false)
+  }
+
+  const buttons: { label: string; action: () => void; className?: string; ariaLabel?: string }[] = [
+    { label: 'AC', action: clear, className: 'utility' },
+    { label: '±', action: () => setDisplay((value) => value === '0' || value === 'エラー' ? value : String(-Number(value))), className: 'utility', ariaLabel: '符号反転' },
+    { label: '%', action: () => setDisplay((value) => String(Number(value) / 100)), className: 'utility', ariaLabel: 'パーセント' },
+    { label: '÷', action: () => chooseOperator('÷'), className: 'operator' },
+    { label: '7', action: () => enterDigit('7') },
+    { label: '8', action: () => enterDigit('8') },
+    { label: '9', action: () => enterDigit('9') },
+    { label: '×', action: () => chooseOperator('×'), className: 'operator' },
+    { label: '4', action: () => enterDigit('4') },
+    { label: '5', action: () => enterDigit('5') },
+    { label: '6', action: () => enterDigit('6') },
+    { label: '−', action: () => chooseOperator('−'), className: 'operator' },
+    { label: '1', action: () => enterDigit('1') },
+    { label: '2', action: () => enterDigit('2') },
+    { label: '3', action: () => enterDigit('3') },
+    { label: '+', action: () => chooseOperator('+'), className: 'operator' },
+    { label: '0', action: () => enterDigit('0'), className: 'zero' },
+    { label: '.', action: () => enterDigit('.') },
+    { label: '=', action: equals, className: 'operator' },
+  ]
+
+  return (
+    <section className="calculator" aria-label="電卓">
+      <output className="calculator-display" aria-live="polite">{display}</output>
+      <div className="calculator-keys">
+        {buttons.map((button) => (
+          <button
+            key={button.label}
+            type="button"
+            className={button.className || ''}
+            aria-label={button.ariaLabel || button.label}
+            onClick={button.action}
+          >
+            {button.label}
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
