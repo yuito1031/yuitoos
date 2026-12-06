@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-type AppName = 'Terminal' | 'Files' | 'Memo' | 'Settings' | 'Calculator'
+type AppName = 'Terminal' | 'Files' | 'Memo' | 'Settings' | 'Calculator' | 'Browser'
 
 type WindowInfo = {
   name: AppName
@@ -13,6 +13,7 @@ const apps: { name: AppName; icon: string }[] = [
   { name: 'Memo', icon: '✎' },
   { name: 'Settings', icon: '⚙' },
   { name: 'Calculator', icon: '🧮' },
+  { name: 'Browser', icon: '🌐' },
 ]
 
 export default function App() {
@@ -142,6 +143,7 @@ function Window({
         {name === 'Memo' && <Memo />}
         {name === 'Settings' && <Settings theme={theme} setTheme={setTheme} />}
         {name === 'Calculator' && <Calculator />}
+        {name === 'Browser' && <Browser />}
       </div>
     </article>
   )
@@ -218,6 +220,96 @@ function Settings({ theme, setTheme }: { theme: string; setTheme: (theme: string
         </select>
       </label>
     </div>
+  )
+}
+
+function Browser() {
+  const [history, setHistory] = useState<string[]>([])
+  const [historyIndex, setHistoryIndex] = useState(-1)
+  const [address, setAddress] = useState('')
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+  const currentUrl = history[historyIndex] || ''
+
+  useEffect(() => {
+    setAddress(currentUrl)
+  }, [currentUrl])
+
+  const navigate = (event: React.FormEvent) => {
+    event.preventDefault()
+    const text = address.trim()
+    if (!text) return
+
+    let candidate = text
+    if (!/^[a-z][a-z\d+.-]*:/i.test(candidate)) {
+      candidate = candidate.includes('.') || candidate.startsWith('localhost')
+        ? `https://${candidate}`
+        : `https://www.google.com/search?q=${encodeURIComponent(candidate)}`
+    }
+
+    try {
+      const parsed = new URL(candidate)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        setError('安全のため、http:// または https:// のURLだけを開けます。')
+        return
+      }
+      setError('')
+      const nextHistory = [...history.slice(0, historyIndex + 1), parsed.href]
+      setHistory(nextHistory)
+      setHistoryIndex(nextHistory.length - 1)
+    } catch {
+      setError('URLまたは検索語句を確認してください。')
+    }
+  }
+
+  const goBack = () => {
+    if (historyIndex > 0) setHistoryIndex(historyIndex - 1)
+  }
+  const goForward = () => {
+    if (historyIndex < history.length - 1) setHistoryIndex(historyIndex + 1)
+  }
+  const openExternal = () => {
+    if (currentUrl) window.open(currentUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  return (
+    <section className="browser" aria-label="ウェブブラウザー">
+      <div className="browser-toolbar">
+        <button type="button" aria-label="戻る" title="戻る" disabled={historyIndex <= 0} onClick={goBack}>←</button>
+        <button type="button" aria-label="進む" title="進む" disabled={historyIndex >= history.length - 1} onClick={goForward}>→</button>
+        <button type="button" aria-label="再読み込み" title="再読み込み" disabled={!currentUrl} onClick={() => setReloadKey((key) => key + 1)}>⟳</button>
+        <form onSubmit={navigate}>
+          <input
+            aria-label="URLまたは検索語句"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="URLまたは検索語句を入力"
+            autoComplete="url"
+          />
+          <button type="submit">移動</button>
+        </form>
+        <button type="button" aria-label="新しいタブで開く" title="新しいタブで開く" disabled={!currentUrl} onClick={openExternal}>↗</button>
+      </div>
+      {error && <p className="browser-error" role="alert">{error}</p>}
+      <div className="browser-page">
+        {currentUrl ? (
+          <iframe
+            key={`${currentUrl}-${reloadKey}`}
+            title="ウェブページ"
+            src={currentUrl}
+            sandbox="allow-forms allow-scripts allow-popups allow-popups-to-escape-sandbox"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <div className="browser-welcome">
+            <span aria-hidden="true">🌐</span>
+            <h2>ウェブを閲覧</h2>
+            <p>上の欄にURLまたは検索語句を入力してください。</p>
+            <p className="browser-note">一部のサイトは埋め込み表示を拒否するため、新しいタブで開いてください。</p>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
