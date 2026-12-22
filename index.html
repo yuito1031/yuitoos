@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ブラウザ上で動作するデスクトップ OS 風 Web アプリ YuitoOS" />
+  <meta name="theme-color" content="#090d16" />
+  <title>YuitoOS</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <noscript>
+    <div style="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;background:#090d16;color:#f8fafc;text-align:center;font-family:sans-serif;">
+      <div>
+        <h1 style="margin:0 0 8px;font-size:20px;">YuitoOS を開くには JavaScript が必要です</h1>
+        <p style="margin:0;font-size:13px;opacity:0.8;">ブラウザの設定で JavaScript を有効にしてから再読み込みしてください。</p>
+      </div>
+    </div>
+  </noscript>
+
+  <!-- 起動画面 -->
+  <div id="boot-screen" class="boot-screen" role="status" aria-label="YuitoOS 起動中">
+    <div class="boot-content">
+      <div class="boot-logo-wrap">
+        <img src="logo.svg" alt="YuitoOS" class="boot-logo" />
+      </div>
+      <div class="boot-title">YuitoOS</div>
+      <div class="boot-progress"><div class="boot-progress-bar"></div></div>
+    </div>
+  </div>
+
+  <!-- デスクトップ / ウィンドウ領域 -->
+  <main id="desktop" class="desktop" aria-label="デスクトップ">
+    <div id="snap-preview" class="snap-preview" hidden></div>
+    <div id="window-layer" class="window-layer"></div>
+  </main>
+
+  <!-- トースト通知 -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- 右クリックメニュー -->
+  <div id="context-menu" class="context-menu glass-panel" role="menu" hidden></div>
+
+  <!-- Everything ランチャー -->
+  <section id="launcher" class="launcher glass-panel" aria-label="アプリランチャー" hidden>
+    <div class="launcher-search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="20" y1="20" x2="16.5" y2="16.5"></line>
+      </svg>
+      <input
+        id="launcher-search"
+        type="text"
+        placeholder="アプリや機能を検索..."
+        aria-label="アプリや機能を検索"
+        autocomplete="off"
+      />
+      <kbd class="search-hint">Esc</kbd>
+    </div>
+    <div id="launcher-grid" class="launcher-grid"></div>
+    <div id="launcher-empty" class="launcher-empty" hidden>
+      <p>一致するアプリがありません</p>
+      <small>別のキーワードで検索するか、App Store からアプリを追加できます</small>
+    </div>
+  </section>
+
+  <!-- クイック設定パネル -->
+  <section id="quick-settings" class="quick-settings glass-panel" aria-label="クイック設定" hidden>
+    <div class="qs-header">
+      <div class="qs-user">
+        <img src="logo.svg" alt="" class="qs-avatar" />
+        <div class="qs-user-meta">
+          <div class="qs-user-name">Yuito</div>
+          <div class="qs-user-sub">YuitoOS Chromebook Edition</div>
+        </div>
+      </div>
+      <div class="qs-actions">
+        <button class="icon-btn" type="button" data-qs-action="fullscreen" title="フルスクリーン切替" aria-label="フルスクリーン切替">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-qs-action="lock" title="画面をロック" aria-label="画面をロック">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-qs-action="reload" title="再読み込み" aria-label="再読み込み">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="qs-tiles">
+      <button class="qs-tile" id="qs-theme-btn" type="button">
+        <span class="qs-tile-icon" id="qs-theme-icon" aria-hidden="true"></span>
+        <span class="qs-tile-text">
+          <strong>外観</strong>
+          <small id="qs-theme-label">ダーク</small>
+        </span>
+      </button>
+      <button class="qs-tile" id="qs-sound-btn" type="button">
+        <span class="qs-tile-icon" id="qs-sound-icon" aria-hidden="true"></span>
+        <span class="qs-tile-text">
+          <strong>サウンド</strong>
+          <small id="qs-sound-label">オン</small>
+        </span>
+      </button>
+      <button class="qs-tile" id="qs-dnd-btn" type="button">
+        <span class="qs-tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </span>
+        <span class="qs-tile-text">
+          <strong>集中モード</strong>
+          <small id="qs-dnd-label">オフ</small>
+        </span>
+      </button>
+      <button class="qs-tile" id="qs-settings-btn" type="button">
+        <span class="qs-tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
+        <span class="qs-tile-text">
+          <strong>設定</strong>
+          <small>開く</small>
+        </span>
+      </button>
+    </div>
+
+    <div class="qs-sliders">
+      <label class="qs-slider-row">
+        <span class="qs-slider-icon" title="音量" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </span>
+        <input id="qs-volume" type="range" min="0" max="100" value="70" aria-label="音量" />
+        <span id="qs-volume-val" class="qs-slider-val">70%</span>
+      </label>
+      <label class="qs-slider-row">
+        <span class="qs-slider-icon" title="画面の明るさ" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+        </span>
+        <input id="qs-brightness" type="range" min="40" max="100" value="100" aria-label="画面の明るさ" />
+        <span id="qs-brightness-val" class="qs-slider-val">100%</span>
+      </label>
+    </div>
+
+    <div class="qs-wallpapers">
+      <div class="qs-section-label">壁紙</div>
+      <div id="qs-wallpaper-list" class="qs-wallpaper-list"></div>
+    </div>
+  </section>
+
+  <!-- 下部シェルフ (ChromeOS 風) -->
+  <footer id="shelf" class="shelf" role="navigation" aria-label="シェルフ">
+    <div class="shelf-left">
+      <button id="launcher-btn" class="launcher-btn" type="button" title="ランチャー (Alt + Space)" aria-label="ランチャーを開く">
+        <img src="logo.svg" alt="" />
+      </button>
+    </div>
+
+    <div id="shelf-apps" class="shelf-apps" aria-label="ピン留め・起動中のアプリ"></div>
+
+    <div class="shelf-right">
+      <button id="qs-btn" class="status-pill" type="button" title="クイック設定" aria-label="クイック設定を開く">
+        <svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+        </svg>
+        <span id="shelf-sound-indicator" class="status-sound" aria-hidden="true"></span>
+        <svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><rect x="4.5" y="9.5" width="9" height="5" rx="0.8" fill="currentColor" stroke="none"/>
+        </svg>
+        <span class="status-divider"></span>
+        <span id="shelf-clock" class="status-clock">--:--</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ロック画面 -->
+  <div id="lock-screen" class="lock-screen" hidden>
+    <div class="lock-content">
+      <div id="lock-clock" class="lock-clock">--:--</div>
+      <div id="lock-date" class="lock-date"></div>
+      <div class="lock-avatar-wrap">
+        <img src="logo.svg" alt="YuitoOS" class="lock-avatar" />
+      </div>
+      <div class="lock-name">Yuito</div>
+      <button id="unlock-btn" class="unlock-btn" type="button">ロック解除</button>
+    </div>
+  </div>
+
+  <!-- 明るさ調整オーバーレイ -->
+  <div id="brightness-overlay" class="brightness-overlay" aria-hidden="true"></div>
+
+  <!-- OS 本体 -->
+  <script src="os.js"></script>
+
+  <!-- システム・認証・デスクトップ拡張 -->
+  <script src="system/yuitoos-vault.js"></script>
+  <script src="apps/store/yuiauth.js"></script>
+  <script src="auth.js"></script>
+  <script src="desktop.js"></script>
+
+  <!-- 基本アプリ (8本) -->
+  <script src="apps/settings.js"></script>
+  <script src="apps/notes.js"></script>
+  <script src="apps/calculator.js"></script>
+  <script src="apps/terminal.js"></script>
+  <script src="apps/appstore.js"></script>
+  <script src="apps/search.js"></script>
+  <script src="apps/files.js"></script>
+  <script src="apps/calendar.js"></script>
+</body>
+</html>
